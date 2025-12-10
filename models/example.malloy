@@ -1,0 +1,15 @@
+-- Example Malloy model file
+-- This is a template for creating models for each day's challenge
+
+source: example_data is duckdb.table('data/example.csv') extend {
+  dimension: id is cast(id as number)
+  
+  measure: 
+    record_count is count()
+    total is sum(id)
+}
+
+-- Example query
+query: example_data -> {
+  aggregate: record_count, total
+}

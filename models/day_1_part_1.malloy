@@ -1,0 +1,34 @@
+-- Advent of Code 2025 - Day 1 Part 1
+-- Input: Navigation instructions (R/L followed by distance)
+
+source: instructions is duckdb.sql("""
+  SELECT 
+    column0,
+    substring(column0, 1, 1) as direction,
+    CAST(substring(column0, 2) as INTEGER) as distance
+  FROM read_csv_auto('data/day_1_part_1.csv', header=false)
+""") extend {
+  dimension:
+    signed_distance is pick distance when direction = 'R'
+                         pick -distance when direction = 'L'
+                         else 0
+}
+run: instructions -> {
+  calculate:
+    row_num is row_number()
+    cumulative_movement is sum_cumulative(signed_distance)
+    current_dial_position is mod!(50 + cumulative_movement, 100)
+  select:
+    direction
+    distance
+    signed_distance
+}
+
+-- Count how many times the dial points at 0
+run: instructions -> {
+  calculate:
+    cumulative_movement is sum_cumulative(signed_distance)
+    current_dial_position is mod!(50 + cumulative_movement, 100)
+  where: current_dial_position = 0
+  aggregate: zero_count is count()
+}
