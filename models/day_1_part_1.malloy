@@ -3,6 +3,7 @@
 
 source: instructions is duckdb.sql("""
   SELECT 
+    row_number() OVER () as row_num,
     column0,
     substring(column0, 1, 1) as direction,
     CAST(substring(column0, 2) as INTEGER) as distance
@@ -14,21 +15,16 @@ source: instructions is duckdb.sql("""
                          else 0
 }
 run: instructions -> {
+  order_by: row_num
   calculate:
-    row_num is row_number()
     cumulative_movement is sum_cumulative(signed_distance)
     current_dial_position is mod!(50 + cumulative_movement, 100)
   select:
+    row_num
     direction
     distance
     signed_distance
-}
-
--- Count how many times the dial points at 0
-run: instructions -> {
-  calculate:
-    cumulative_movement is sum_cumulative(signed_distance)
-    current_dial_position is mod!(50 + cumulative_movement, 100)
+} -> {
   where: current_dial_position = 0
   aggregate: zero_count is count()
 }
