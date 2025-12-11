@@ -9,16 +9,6 @@ source: instructions is duckdb.sql("""
       substring(column0, 1, 1) as direction,
       CAST(substring(column0, 2) as INTEGER) as original_distance
     FROM read_csv_auto('data/day_1_part_1.csv', header=false)
-  ),
-  split_rows AS (
-    SELECT 
-      row_num,
-      column0,
-      direction,
-      original_distance,
-      chunk_num
-    FROM parsed
-    CROSS JOIN UNNEST(generate_series(1, original_distance)) AS t(chunk_num)
   )
   SELECT 
     row_number() OVER (ORDER BY row_num, chunk_num) as seq_num,
@@ -28,7 +18,8 @@ source: instructions is duckdb.sql("""
     original_distance,
     chunk_num,
     1 as distance
-  FROM split_rows
+  FROM parsed
+  CROSS JOIN UNNEST(generate_series(1, original_distance)) AS t(chunk_num)
   ORDER BY row_num, chunk_num
 """) extend {
   dimension:
@@ -36,43 +27,35 @@ source: instructions is duckdb.sql("""
                          pick -distance when direction = 'L'
                          else 0
 }
-run: instructions -> {
-  select: *
-  -- where: original_distance > 100
-  order_by: row_num
-}
 
--- run: instructions -> {
---   order_by: seq_num
---   calculate:
---     cumulative_movement is sum_cumulative(signed_distance)
---     current_dial_position is mod!(50 + cumulative_movement, 100)
---   select:
---     seq_num
---     row_num
---     signed_distance
---     distance
---     direction
--- } 
--- -> {
---   order_by: row_num
---   calculate:
---     prev_dial_position is lag(current_dial_position)
---   select:
---     *
--- } 
--- -> {
---   order_by: row_num
---   select:
---     row_num
---     direction
---     distance
---     current_dial_position
---     wrapped is pick 1 when current_dial_position = 0
---                  pick 1 when direction = 'R' and current_dial_position <= prev_dial_position
---                  pick 1 when direction = 'L' and current_dial_position >= prev_dial_position
---                  else 0
--- } 
--- -> {
---   aggregate: wrap_count is sum(wrapped)
--- }
+run: instructions -> {
+  order_by: seq_num
+  calculate:
+    cumulative_movement is sum_cumulative(signed_distance)
+    current_dial_position is mod!(50 + cumulative_movement, 100)
+  select:
+    seq_num
+    row_num
+    signed_distance
+    distance
+    direction
+} 
+-> {
+  order_by: row_num
+  calculate:
+    prev_dial_position is lag(current_dial_position)
+  select:
+    *
+} 
+-> {
+  order_by: row_num
+  select:
+    row_num
+    direction
+    distance
+    current_dial_position
+    wrapped is pick 1 when current_dial_position = 0 else 0
+} 
+-> {
+  aggregate: wrap_count is sum(wrapped)
+}
