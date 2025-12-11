@@ -21,8 +21,6 @@ run: instructions -> {
     current_dial_position is mod!(50 + cumulative_movement, 100)
   select:
     row_num
-    direction
-    distance
     signed_distance
 } -> {
   where: current_dial_position = 0
